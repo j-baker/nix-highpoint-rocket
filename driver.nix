@@ -38,9 +38,20 @@ stdenv.mkDerivation {
   name = "rr37xx";
   version = "25.07.09-${kernel.version}";
 
+  # The vendor Makefile has no usable install target, so call kbuild's
+  # modules_install directly on the vendor's .build dir; it signs the module
+  # and writes the rr3740a.ko.cer certificate that aggregateModules expects
+  # (nixpkgs >= 26.11).
   installPhase = ''
-    mkdir -p "$out/lib/modules/${kernel.modDirVersion}/drivers/scsi"
-    cp rr3740a.ko "$out/lib/modules/${kernel.modDirVersion}/drivers/scsi/"
+    runHook preInstall
+    make -C "${kernel.dev}/lib/modules/${kernel.modDirVersion}/build" \
+      $makeFlags "''${makeFlagsArray[@]}" \
+      M="$PWD/.build" \
+      INSTALL_MOD_PATH="$out" \
+      INSTALL_MOD_DIR=drivers/scsi \
+      DEPMOD=true \
+      modules_install
+    runHook postInstall
   '';
 
   meta = with lib; {
